@@ -13,13 +13,30 @@ export const NETWORK_ERROR_MESSAGE =
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** Seconds to wait before retrying, from the `Retry-After` header (429s). */
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryAfterSeconds?: number,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/**
+ * Reads a `Retry-After` header given in seconds. The HTTP-date form is not
+ * used by the backend and is ignored.
+ */
+export function parseRetryAfter(value: string | null): number | undefined {
+  if (value === null || !/^\s*\d+\s*$/.test(value)) return undefined;
+  return Number(value);
 }
 
 function fallbackMessage(status: number): string {
@@ -35,7 +52,11 @@ function fallbackMessage(status: number): string {
  * Builds an `ApiError` from a parsed error body. Shared with the upload helper,
  * which receives its error bodies as Blobs.
  */
-export function errorFromBody(status: number, body: unknown): ApiError {
+export function errorFromBody(
+  status: number,
+  body: unknown,
+  retryAfterSeconds?: number,
+): ApiError {
   if (typeof body === "object" && body !== null) {
     const { error, code } = body as Record<string, unknown>;
     if (typeof error === "string" && error.trim() !== "") {
@@ -43,10 +64,16 @@ export function errorFromBody(status: number, body: unknown): ApiError {
         status,
         typeof code === "string" ? code : "unknown",
         error,
+        retryAfterSeconds,
       );
     }
   }
-  return new ApiError(status, "unknown", fallbackMessage(status));
+  return new ApiError(
+    status,
+    "unknown",
+    fallbackMessage(status),
+    retryAfterSeconds,
+  );
 }
 
 function parseJson(text: string): unknown {
@@ -98,7 +125,11 @@ export async function requestJson<T>(
 
   const text = await response.text();
   if (!response.ok) {
-    throw errorFromBody(response.status, parseJson(text));
+    throw errorFromBody(
+      response.status,
+      parseJson(text),
+      parseRetryAfter(response.headers.get("Retry-After")),
+    );
   }
   return parseJson(text) as T;
 }

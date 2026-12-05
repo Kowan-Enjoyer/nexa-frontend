@@ -5,6 +5,7 @@ import {
   NETWORK_ERROR_CODE,
   NETWORK_ERROR_MESSAGE,
   errorFromBody,
+  parseRetryAfter,
   requestJson,
 } from "@/lib/api-client";
 
@@ -44,6 +45,17 @@ describe("errorFromBody", () => {
   });
 });
 
+describe("parseRetryAfter", () => {
+  it("reads whole seconds and ignores anything else", () => {
+    expect(parseRetryAfter("7")).toBe(7);
+    expect(parseRetryAfter(" 0 ")).toBe(0);
+    expect(parseRetryAfter(null)).toBeUndefined();
+    expect(parseRetryAfter("")).toBeUndefined();
+    expect(parseRetryAfter("1.5")).toBeUndefined();
+    expect(parseRetryAfter("Wed, 21 Oct 2026 07:28:00 GMT")).toBeUndefined();
+  });
+});
+
 describe("requestJson", () => {
   it("prefixes the API URL and sends JSON bodies", async () => {
     const fetchMock = stubFetch(
@@ -80,6 +92,21 @@ describe("requestJson", () => {
       status: 429,
       code: "rate_limited",
       message: "Slow down.",
+      retryAfterSeconds: undefined,
+    });
+  });
+
+  it("passes Retry-After on to the error", async () => {
+    stubFetch(
+      new Response(
+        JSON.stringify({ error: "Slow down.", code: "rate_limited" }),
+        { status: 429, headers: { "Retry-After": "5" } },
+      ),
+    );
+
+    await expect(requestJson("/api/links")).rejects.toMatchObject({
+      code: "rate_limited",
+      retryAfterSeconds: 5,
     });
   });
 

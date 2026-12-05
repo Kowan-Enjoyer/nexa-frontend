@@ -28,7 +28,7 @@ export const tools: readonly Tool[] = [
     description: "Turn a long link into a short one that's easy to share.",
     href: "/shorten",
     icon: Link2Icon,
-    status: "soon",
+    status: "live",
   },
   {
     slug: "image-to-pdf",

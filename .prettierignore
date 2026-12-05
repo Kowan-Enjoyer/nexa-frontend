@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+.next/
+node_modules/
+playwright-report/
+test-results/
+# Generated and re-written by `next dev`; formatting it would only cause churn.
+AGENTS.md
+CLAUDE.md
+next-env.d.ts

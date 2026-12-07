@@ -42,7 +42,7 @@ describe("ShortenForm", () => {
 
     await submit("example.com");
 
-    expect(createMock).toHaveBeenCalledWith("https://example.com");
+    expect(createMock).toHaveBeenCalledWith("https://example.com", undefined);
     expect(await screen.findByLabelText("Short link")).toHaveValue(
       link.short_url,
     );
@@ -116,6 +116,69 @@ describe("ShortenForm", () => {
     expect(field.selectionEnd).toBe(link.short_url.length);
   });
 
+  it("sends a custom ending and shows the link that uses it", async () => {
+    createMock.mockResolvedValue({
+      ...link,
+      code: "summer-sale",
+      short_url: "http://api.test/summer-sale",
+    });
+    render(<ShortenForm />);
+    const user = userEvent.setup();
+
+    expect(screen.getByText("api.test/")).toBeVisible();
+    await user.type(screen.getByLabelText(/custom ending/i), " summer-sale ");
+    await submit("example.com");
+
+    expect(createMock).toHaveBeenCalledWith(
+      "https://example.com",
+      "summer-sale",
+    );
+    expect(await screen.findByLabelText("Short link")).toHaveValue(
+      "http://api.test/summer-sale",
+    );
+  });
+
+  it("checks the ending before calling the backend", async () => {
+    render(<ShortenForm />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/custom ending/i), "my link");
+    await submit("example.com");
+
+    const alias = screen.getByLabelText(/custom ending/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/hyphens/i);
+    expect(alias).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Long URL")).not.toHaveAttribute(
+      "aria-invalid",
+    );
+    await vi.waitFor(() => expect(alias).toHaveFocus());
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("points at the ending when it is already taken", async () => {
+    createMock.mockRejectedValue(
+      new ApiError(
+        409,
+        "alias_taken",
+        "That ending is already taken. Please choose another one.",
+      ),
+    );
+    render(<ShortenForm />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/custom ending/i), "launch");
+    await submit("example.com");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/taken/i);
+    const alias = screen.getByLabelText(/custom ending/i);
+    expect(alias).toHaveAttribute("aria-invalid", "true");
+    expect(alias).toHaveValue("launch");
+    await vi.waitFor(() => expect(alias).toHaveFocus());
+
+    await user.type(alias, "-2");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("starts over with an empty, focused input", async () => {
     createMock.mockResolvedValue(link);
     render(<ShortenForm />);
@@ -127,6 +190,7 @@ describe("ShortenForm", () => {
 
     const input = screen.getByLabelText("Long URL");
     expect(input).toHaveValue("");
+    expect(screen.getByLabelText(/custom ending/i)).toHaveValue("");
     await vi.waitFor(() => expect(input).toHaveFocus());
   });
 });

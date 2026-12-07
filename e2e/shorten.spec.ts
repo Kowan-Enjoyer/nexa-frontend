@@ -21,17 +21,23 @@ type Reply = {
 };
 
 /** Answers POST /api/links (and its CORS preflight) with `reply`. */
-async function mockCreateLink(page: Page, reply: (url: string) => Reply) {
-  const calls: string[] = [];
+async function mockCreateLink(
+  page: Page,
+  reply: (url: string, alias?: string) => Reply,
+) {
+  const calls: { url: string; alias?: string }[] = [];
   await page.route(`${API}/api/links`, async (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") {
       await route.fulfill({ status: 204, headers: CORS });
       return;
     }
-    const { url } = request.postDataJSON() as { url: string };
-    calls.push(url);
-    const { status, body, headers } = reply(url);
+    const { url, alias } = request.postDataJSON() as {
+      url: string;
+      alias?: string;
+    };
+    calls.push(alias ? { url, alias } : { url });
+    const { status, body, headers } = reply(url, alias);
     await route.fulfill({
       status,
       headers: { ...CORS, ...headers },
@@ -68,11 +74,53 @@ test("shortens a URL typed without a scheme", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Short link" })).toHaveValue(
     `${API}/aB3xK9q`,
   );
-  expect(calls).toEqual(["https://example.com"]);
+  expect(calls).toEqual([{ url: "https://example.com" }]);
 
   await page.getByRole("button", { name: "Shorten another" }).click();
   await expect(page.getByLabel("Long URL")).toHaveValue("");
   await expect(page.getByLabel("Long URL")).toBeFocused();
+});
+
+test("uses a custom ending, and explains when it is taken", async ({
+  page,
+}) => {
+  const taken = new Set(["launch"]);
+  const calls = await mockCreateLink(page, (url, alias) =>
+    alias && taken.has(alias)
+      ? {
+          status: 409,
+          body: {
+            error: "That ending is already taken. Please choose another one.",
+            code: "alias_taken",
+          },
+        }
+      : {
+          status: 201,
+          body: { code: alias, short_url: `${API}/${alias}`, url: `${url}/` },
+        },
+  );
+  await page.goto("/shorten");
+  const main = page.getByRole("main");
+  const ending = main.getByRole("textbox", { name: /custom ending/i });
+
+  await expect(main.getByText("localhost:8080/")).toBeVisible();
+  await main.getByLabel("Long URL").fill("example.com");
+  await ending.fill("launch");
+  await main.getByRole("button", { name: "Shorten" }).click();
+
+  await expect(main.getByRole("alert")).toContainText("already taken");
+  await expect(ending).toBeFocused();
+  await expect(ending).toHaveAttribute("aria-invalid", "true");
+
+  await ending.fill("launch-2027");
+  await main.getByRole("button", { name: "Shorten" }).click();
+  await expect(main.getByRole("textbox", { name: "Short link" })).toHaveValue(
+    `${API}/launch-2027`,
+  );
+  expect(calls).toEqual([
+    { url: "https://example.com", alias: "launch" },
+    { url: "https://example.com", alias: "launch-2027" },
+  ]);
 });
 
 test("rejects javascript: URLs before calling the backend", async ({

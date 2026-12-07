@@ -20,7 +20,7 @@ cp .env.example .env.local    # first time only
 pnpm dev                      # http://localhost:3000
 ```
 
-`NEXT_PUBLIC_*` variables are inlined at **build** time, so changing them requires a rebuild.
+`NEXT_PUBLIC_*` variables are inlined at **build** time, so changing them requires a rebuild. `NEXT_PUBLIC_SHORT_LINK_URL` is optional: it defaults to `NEXT_PUBLIC_API_URL` (the backend serves short links) and is shown in front of the custom-ending field.
 
 ## Scripts
 

@@ -54,16 +54,22 @@ The `Image` workflow publishes it to `ghcr.io/kowan-enjoyer/nexa-frontend` on ev
 src/
 ├── app/          # routes (App Router): /, /shorten
 ├── components/   # site components; ui/ holds shadcn components
+│   └── file-tool/     # shared UI of every file tool (pick, reorder, upload, download)
 ├── features/     # one folder per tool: its components, API calls and tests
 │   └── shortener/
 └── lib/
     ├── env.ts         # validated NEXT_PUBLIC_* config
     ├── tools.ts       # tool registry: home page and nav are built from it
-    └── api-client.ts  # JSON client for the backend, ApiError
+    ├── api-client.ts  # JSON client for the backend, ApiError
+    ├── upload.ts      # file upload with progress (XMLHttpRequest), errors as ApiError
+    ├── files.ts       # upload limits (mirror the backend's) and file checks
+    └── object-url.ts  # blob: URLs for previews and downloads, freed automatically
 e2e/              # Playwright tests
 ```
 
 To add a tool: add an entry to `src/lib/tools.ts`, put its code under `src/features/<tool>/`, and create its page under `src/app/`.
+
+File tools reuse `<FileToolPage config={...} />` from `components/file-tool/`. A tool only supplies its config: accepted types, minimum file count, backend endpoint, output file name, preview style and button text. The limits in `lib/files.ts` mirror the backend's `MAX_FILES_PER_REQUEST`, `MAX_FILE_SIZE_MB` and `MAX_REQUEST_SIZE_MB`; change both together.
 
 E2E tests mock the backend in the browser (`page.route`), so CI needs no running API. To try the real flow, start nexa-backend locally (see its README) and use `pnpm dev`.
 

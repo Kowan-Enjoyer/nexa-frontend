@@ -36,6 +36,18 @@ pnpm dev                      # http://localhost:3000
 
 CI runs lint, format check, typecheck, tests, build and the E2E suite.
 
+## Docker image
+
+`Dockerfile` builds a standalone production image. `NEXT_PUBLIC_*` values are baked in at build time:
+
+```bash
+docker build -t nexa-frontend \
+  --build-arg NEXT_PUBLIC_API_URL=https://api.example \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://www.example .
+```
+
+The `Image` workflow publishes it to `ghcr.io/kowan-enjoyer/nexa-frontend` on every push to `main` (tag `main`) and `dev` (tag `dev`), using the repository variables `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` (Settings → Secrets and variables → Actions → Variables). Deployment is described in nexa-backend's `deploy/README.md`.
+
 ## Project layout
 
 ```

@@ -14,9 +14,22 @@ function required(name: string, value: string | undefined): string {
   return trimmed.replace(/\/+$/, "");
 }
 
+const apiUrl = required("NEXT_PUBLIC_API_URL", process.env.NEXT_PUBLIC_API_URL);
+
 export const env = {
   /** Base URL of nexa-backend, without a trailing slash. */
-  apiUrl: required("NEXT_PUBLIC_API_URL", process.env.NEXT_PUBLIC_API_URL),
+  apiUrl,
+  /**
+   * Base URL of short links, without a trailing slash. Optional: short links
+   * are served by the backend, so this defaults to the API URL. Set it only
+   * when a separate short domain points at the backend.
+   */
+  shortLinkUrl: process.env.NEXT_PUBLIC_SHORT_LINK_URL?.trim()
+    ? required(
+        "NEXT_PUBLIC_SHORT_LINK_URL",
+        process.env.NEXT_PUBLIC_SHORT_LINK_URL,
+      )
+    : apiUrl,
   /** Public URL of this site, without a trailing slash. */
   siteUrl: required("NEXT_PUBLIC_SITE_URL", process.env.NEXT_PUBLIC_SITE_URL),
 } as const;

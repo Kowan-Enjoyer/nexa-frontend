@@ -8,11 +8,20 @@ export interface ShortLink {
   url: string;
 }
 
-export function createShortLink(url: string): Promise<ShortLink> {
+/** Creates a short link, ending in `alias` if given, otherwise a random code. */
+export function createShortLink(
+  url: string,
+  alias?: string,
+): Promise<ShortLink> {
   return requestJson<ShortLink>("/api/links", {
     method: "POST",
-    body: { url },
+    body: alias ? { url, alias } : { url },
   });
+}
+
+/** Backend error codes that are about the custom ending, not the URL. */
+export function isAliasError(error: ApiError): boolean {
+  return error.code === "invalid_alias" || error.code === "alias_taken";
 }
 
 /** The message to show for a failed request. */

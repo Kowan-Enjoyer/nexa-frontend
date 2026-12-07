@@ -8,12 +8,27 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api-client";
+import { env } from "@/lib/env";
 
-import { type ShortLink, createShortLink, shortenErrorMessage } from "./api";
+import {
+  type ShortLink,
+  createShortLink,
+  isAliasError,
+  shortenErrorMessage,
+} from "./api";
+import { MAX_ALIAS_LENGTH, prepareAlias } from "./prepare-alias";
 import { prepareUrl } from "./prepare-url";
 
+/** Shown in front of the custom-ending field, e.g. `nxa.example/`. */
+const SHORT_LINK_PREFIX = `${new URL(env.shortLinkUrl).host}/`;
+
+/** Which field an error is about, so it can be marked and focused. */
+type Field = "url" | "alias";
+
+type FormError = { message: string; field?: Field };
+
 type State =
-  | { status: "editing"; error?: string }
+  | { status: "editing"; error?: FormError }
   | { status: "submitting" }
   | { status: "done"; link: ShortLink };
 
@@ -24,12 +39,16 @@ type State =
  */
 export function ShortenForm() {
   const [value, setValue] = useState("");
+  const [aliasValue, setAliasValue] = useState("");
   const [state, setState] = useState<State>({ status: "editing" });
   const [copied, setCopied] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const aliasRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLInputElement>(null);
   const copyRef = useRef<HTMLButtonElement>(null);
   const inputId = useId();
+  const aliasId = useId();
+  const aliasHintId = useId();
   const errorId = useId();
 
   // Move focus to where the next action is.
@@ -43,23 +62,41 @@ export function ShortenForm() {
 
     const prepared = prepareUrl(value);
     if (!prepared.ok) {
-      setState({ status: "editing", error: prepared.message });
-      inputRef.current?.focus();
+      fail({ message: prepared.message, field: "url" });
+      return;
+    }
+    const alias = prepareAlias(aliasValue);
+    if (!alias.ok) {
+      fail({ message: alias.message, field: "alias" });
       return;
     }
 
     setState({ status: "submitting" });
     try {
-      const link = await createShortLink(prepared.url);
+      const link = await createShortLink(prepared.url, alias.alias);
       setCopied(false);
       setState({ status: "done", link });
     } catch (error) {
-      const message =
-        error instanceof ApiError
-          ? shortenErrorMessage(error)
-          : "Something went wrong. Please try again.";
-      setState({ status: "editing", error: message });
+      if (error instanceof ApiError) {
+        const field = isAliasError(error)
+          ? "alias"
+          : error.code === "invalid_url"
+            ? "url"
+            : undefined;
+        fail({ message: shortenErrorMessage(error), field });
+      } else {
+        fail({ message: "Something went wrong. Please try again." });
+      }
     }
+  }
+
+  function fail(error: FormError) {
+    setState({ status: "editing", error });
+    // Inputs are disabled while submitting; focus once they're enabled again.
+    requestAnimationFrame(() => {
+      if (error.field === "alias") aliasRef.current?.focus();
+      else if (error.field === "url") inputRef.current?.focus();
+    });
   }
 
   async function copy(text: string) {
@@ -78,6 +115,7 @@ export function ShortenForm() {
 
   function startOver() {
     setValue("");
+    setAliasValue("");
     setCopied(false);
     setState({ status: "editing" });
     // The input is rendered again after this update.
@@ -143,13 +181,21 @@ export function ShortenForm() {
 
   const submitting = state.status === "submitting";
   const error = state.status === "editing" ? state.error : undefined;
+  const invalid = (field: Field) => (error?.field === field ? true : undefined);
+  const describedBy = (field: Field, ...ids: string[]) =>
+    [...ids, error?.field === field ? errorId : undefined]
+      .filter(Boolean)
+      .join(" ") || undefined;
+  const clearError = () => {
+    if (error) setState({ status: "editing" });
+  };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-      <label htmlFor={inputId} className="text-sm font-medium">
-        Long URL
-      </label>
-      <div className="flex flex-col gap-2 sm:flex-row">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <label htmlFor={inputId} className="text-sm font-medium">
+          Long URL
+        </label>
         <Input
           ref={inputRef}
           id={inputId}
@@ -165,20 +211,63 @@ export function ShortenForm() {
           value={value}
           onChange={(event) => {
             setValue(event.target.value);
-            if (error) setState({ status: "editing" });
+            clearError();
           }}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
+          aria-invalid={invalid("url")}
+          aria-describedby={describedBy("url")}
           disabled={submitting}
-          className="h-10 sm:flex-1"
+          className="h-10"
         />
-        <Button type="submit" size="lg" className="h-10" disabled={submitting}>
-          {submitting ? "Shortening…" : "Shorten"}
-        </Button>
       </div>
+      <div className="flex flex-col gap-2">
+        <label htmlFor={aliasId} className="text-sm font-medium">
+          Custom ending{" "}
+          <span className="font-normal text-muted-foreground">(optional)</span>
+        </label>
+        <div className="flex min-w-0 items-center rounded-lg border border-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 dark:bg-input/30">
+          <span
+            aria-hidden="true"
+            className="max-w-[60%] shrink-0 truncate py-2 pl-3 font-mono text-xs text-muted-foreground sm:text-sm"
+          >
+            {SHORT_LINK_PREFIX}
+          </span>
+          <Input
+            ref={aliasRef}
+            id={aliasId}
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={MAX_ALIAS_LENGTH}
+            placeholder="my-link"
+            value={aliasValue}
+            onChange={(event) => {
+              setAliasValue(event.target.value);
+              clearError();
+            }}
+            aria-invalid={invalid("alias")}
+            aria-describedby={describedBy("alias", aliasHintId)}
+            disabled={submitting}
+            className="h-10 min-w-0 flex-1 border-0 bg-transparent pl-0 font-mono shadow-none focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent"
+          />
+        </div>
+        <p id={aliasHintId} className="text-sm text-muted-foreground">
+          Letters, numbers, hyphens and underscores. Leave empty for a random
+          code.
+        </p>
+      </div>
+      <Button
+        type="submit"
+        size="lg"
+        className="h-10 sm:self-start"
+        disabled={submitting}
+      >
+        {submitting ? "Shortening…" : "Shorten"}
+      </Button>
       {error && (
         <Alert variant="destructive" id={errorId}>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       )}
     </form>

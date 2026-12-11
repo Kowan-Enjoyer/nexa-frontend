@@ -52,11 +52,12 @@ The `Image` workflow publishes it to `ghcr.io/kowan-enjoyer/nexa-frontend` on ev
 
 ```
 src/
-├── app/          # routes (App Router): /, /shorten
+├── app/          # routes (App Router): /, /shorten, /image-to-pdf
 ├── components/   # site components; ui/ holds shadcn components
 │   └── file-tool/     # shared UI of every file tool (pick, reorder, upload, download)
 ├── features/     # one folder per tool: its components, API calls and tests
-│   └── shortener/
+│   ├── shortener/
+│   └── image-to-pdf/  # config for the shared file-tool UI
 └── lib/
     ├── env.ts         # validated NEXT_PUBLIC_* config
     ├── tools.ts       # tool registry: home page and nav are built from it

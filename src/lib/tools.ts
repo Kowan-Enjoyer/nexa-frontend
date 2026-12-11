@@ -36,7 +36,7 @@ export const tools: readonly Tool[] = [
     description: "Combine JPG and PNG images into a single PDF, in your order.",
     href: "/image-to-pdf",
     icon: ImagesIcon,
-    status: "soon",
+    status: "live",
   },
   {
     slug: "merge-pdf",

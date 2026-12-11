@@ -44,7 +44,7 @@ export const tools: readonly Tool[] = [
     description: "Join several PDFs into one file, in the order you choose.",
     href: "/merge-pdf",
     icon: FilesIcon,
-    status: "soon",
+    status: "live",
   },
 ];
 

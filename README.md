@@ -48,11 +48,17 @@ docker build -t nexa-frontend \
 
 The `Image` workflow publishes it to `ghcr.io/kowan-enjoyer/nexa-frontend` on every push to `main` (tag `main`) and `dev` (tag `dev`), using the repository variables `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` (Settings → Secrets and variables → Actions → Variables). Deployment is described in nexa-backend's `deploy/README.md`.
 
+## Security headers
+
+`next.config.ts` sends a Content Security Policy and other security headers with every page. The policy allows scripts, styles, fonts and images from this site only (plus `blob:`/`data:` images for upload previews), and network requests only to this site and the backend (`NEXT_PUBLIC_API_URL`, read at build time). A new third-party service (analytics, fonts from a CDN, an error tracker) needs its origin added there, or the browser blocks it. Inline scripts stay allowed: nonces would make every page render dynamically (see the Next.js CSP guide).
+
+`pnpm e2e` also runs automatic accessibility checks (axe, WCAG 2.1 A/AA) on every page.
+
 ## Project layout
 
 ```
 src/
-├── app/          # routes (App Router): /, /shorten, /image-to-pdf, /merge-pdf
+├── app/          # routes (App Router): /, /shorten, /image-to-pdf, /merge-pdf, /privacy; sitemap, robots, Open Graph image
 ├── components/   # site components; ui/ holds shadcn components
 │   └── file-tool/     # shared UI of every file tool (pick, reorder, upload, download)
 ├── features/     # one folder per tool: its components, API calls and tests

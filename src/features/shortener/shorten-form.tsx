@@ -46,15 +46,25 @@ export function ShortenForm() {
   const aliasRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLInputElement>(null);
   const copyRef = useRef<HTMLButtonElement>(null);
+  // Field to focus after the next update (it may be disabled or not rendered yet).
+  const focusNext = useRef<"url" | "alias" | null>(null);
   const inputId = useId();
   const aliasId = useId();
   const aliasHintId = useId();
   const errorId = useId();
 
-  // Move focus to where the next action is.
+  // Move focus to where the next action is. Effects run after the update is
+  // on the page, so the inputs are enabled and rendered by then.
   useEffect(() => {
-    if (state.status === "done") copyRef.current?.focus();
-  }, [state.status]);
+    if (state.status === "done") {
+      copyRef.current?.focus();
+      return;
+    }
+    const field = focusNext.current;
+    focusNext.current = null;
+    if (field === "alias") aliasRef.current?.focus();
+    else if (field === "url") inputRef.current?.focus();
+  }, [state]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,12 +101,8 @@ export function ShortenForm() {
   }
 
   function fail(error: FormError) {
+    focusNext.current = error.field ?? null;
     setState({ status: "editing", error });
-    // Inputs are disabled while submitting; focus once they're enabled again.
-    requestAnimationFrame(() => {
-      if (error.field === "alias") aliasRef.current?.focus();
-      else if (error.field === "url") inputRef.current?.focus();
-    });
   }
 
   async function copy(text: string) {
@@ -117,9 +123,8 @@ export function ShortenForm() {
     setValue("");
     setAliasValue("");
     setCopied(false);
+    focusNext.current = "url";
     setState({ status: "editing" });
-    // The input is rendered again after this update.
-    requestAnimationFrame(() => inputRef.current?.focus());
   }
 
   if (state.status === "done") {

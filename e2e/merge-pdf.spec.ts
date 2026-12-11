@@ -106,7 +106,7 @@ test("shows the server's message when a PDF is locked", async ({ page }) => {
       contentType: "application/json",
       body: JSON.stringify({
         error:
-          "File 2 (statement.pdf) is protected with a password. Remove the password and try again.",
+          "File 2 (handout.pdf) is protected with a password. Remove the password and try again.",
         code: "pdf_encrypted",
       }),
     }),
@@ -115,11 +115,11 @@ test("shows the server's message when a PDF is locked", async ({ page }) => {
   const main = page.getByRole("main");
   await page
     .getByTestId("file-input")
-    .setInputFiles([pdf("letter.pdf"), pdf("statement.pdf")]);
+    .setInputFiles([pdf("slides.pdf"), pdf("handout.pdf")]);
   await main.getByRole("button", { name: "Merge PDFs" }).click();
 
   await expect(main.getByRole("alert")).toContainText(
-    "File 2 (statement.pdf) is protected with a password.",
+    "File 2 (handout.pdf) is protected with a password.",
   );
   await expect(main.getByRole("button", { name: "Try again" })).toBeVisible();
 });
